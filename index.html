@@ -69,9 +69,9 @@
         <button type="button" id="btn-pause" class="btn">止める</button>
         <button type="button" id="btn-again" class="btn">もう一度</button>
         <button type="button" id="btn-restart" class="btn">最初から</button>
-        <button type="button" id="btn-mic" class="btn mic" hidden aria-pressed="false">マイク</button>
+        <button type="button" id="btn-mic" class="btn mic" hidden aria-pressed="false">🎤 音声操作：オフ（押すとオン）</button>
       </div>
-      <p id="voice-help" class="note" hidden>音声：「止めて」「次」「もう一度」「スタート」</p>
+      <p id="voice-help" class="note" hidden>音声操作をオンにすると、「止めて」「次」「もう一度」「スタート」と話しかけて操作できます（読み上げ中は「止めて」だけ）。</p>
     </div>
   </main>
 
@@ -88,15 +88,18 @@
   <!-- 設定ダイアログ -->
   <dialog id="dlg-settings" aria-labelledby="dlg-title">
     <form method="dialog" id="settings-form">
-      <h2 id="dlg-title">設定</h2>
+      <div class="dlg-head">
+        <h2 id="dlg-title">設定</h2>
+        <button type="submit" class="btn sub">とじる</button>
+      </div>
 
       <fieldset>
         <legend>読み上げ設定</legend>
         <label class="row">読み上げレベル
           <select data-key="level">
-            <option value="beginner">初心者（下の句2回・ゆっくり）</option>
-            <option value="normal">ふつう（下の句1回）</option>
-            <option value="fast">速い</option>
+            <option value="beginner">初心者（下の句2回・とてもゆっくり）</option>
+            <option value="normal">ふつう（下の句1回・ゆっくり）</option>
+            <option value="fast">速め</option>
             <option value="custom">カスタム</option>
           </select>
         </label>
@@ -112,8 +115,8 @@
             <option value="kami">上の句のみ（自由モードのみ）</option>
           </select>
         </label>
-        <label class="row">読み上げ速度
-          <input type="range" data-key="rate" min="0.5" max="1.5" step="0.05">
+        <label class="row">読み上げ速度（小さいほどゆっくり）
+          <input type="range" data-key="rate" min="0.2" max="1.5" step="0.05">
           <output data-out="rate"></output>
         </label>
         <label class="row">次の句までの間隔（自動進行のみ）
@@ -139,7 +142,9 @@
         <label class="row check"><input type="checkbox" data-key="showAuthor"> 作者名を表示する</label>
       </fieldset>
 
-      <button type="submit" class="btn big primary">とじる</button>
+      <div class="dlg-foot">
+        <button type="submit" class="btn big primary">とじる</button>
+      </div>
     </form>
   </dialog>
 
