@@ -596,6 +596,10 @@
 
   // ---------- 設定ダイアログ ----------
   var form = $('#settings-form');
+  var STEPS = {
+    rate: { min: RATE_MIN, max: RATE_MAX, step: 0.05 },
+    interval: { min: 1, max: 15, step: 1 }
+  };
 
   function refreshSettingsForm() {
     var els = form.querySelectorAll('[data-key]');
@@ -605,7 +609,10 @@
     });
     $('[data-out="rate"]').textContent = '×' + settings.rate.toFixed(2);
     $('[data-out="interval"]').textContent = settings.interval + '秒';
-    form.querySelector('[data-key="interval"]').disabled = settings.progress !== 'auto';
+    Array.prototype.forEach.call(form.querySelectorAll('[data-step="interval"]'), function (b) {
+      b.disabled = settings.progress !== 'auto';
+    });
+    $('[data-out="interval"]').classList.toggle('is-off', settings.progress !== 'auto');
     $('#reset-note').textContent = '';
   }
 
@@ -613,6 +620,19 @@
     form.addEventListener('input', onSettingChange);
     form.addEventListener('change', onSettingChange);
     $('#btn-reset').addEventListener('click', resetSettings);
+    // 速度・間隔は「＋」「−」ボタンで変える（スライダーは、スクロールの指が当たって値が変わるため使わない）
+    form.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-step]') : null;
+      if (!b || b.disabled) return;
+      var key = b.dataset.step, dir = parseInt(b.dataset.dir, 10);
+      var spec = STEPS[key];
+      var v = Math.round((settings[key] + dir * spec.step) / spec.step) * spec.step;
+      v = Math.min(spec.max, Math.max(spec.min, v));
+      settings[key] = Math.round(v * 100) / 100;
+      settings.level = levelFromValues(settings);
+      saveSettings();
+      refreshSettingsForm();
+    });
     $('#dlg-settings').addEventListener('close', function () {
       saveSettings();
       renderHome();
