@@ -28,15 +28,18 @@
   }
 
   // ---------- 設定（localStorage） ----------
-  var STORE_KEY = 'hyakunin-isshu-reader-v1';
+  // v2: 既定の読み上げ速度を 0.5 に変えたため、v1 の保存値（速度 0.9 など）は引き継がない
+  var STORE_KEY = 'hyakunin-isshu-reader-v2';
+  var RATE_MIN = 0.2;
+  var RATE_MAX = 1.5;
   var PRESETS = {
-    beginner: { shimoRepeat: 2, rate: 0.75, interval: 6 },
-    normal: { shimoRepeat: 1, rate: 0.9, interval: 3 },
-    fast: { shimoRepeat: 1, rate: 1.1, interval: 2 }
+    beginner: { shimoRepeat: 2, rate: 0.4, interval: 6 },
+    normal: { shimoRepeat: 1, rate: 0.5, interval: 3 },
+    fast: { shimoRepeat: 1, rate: 0.8, interval: 2 }
   };
   var DEFAULTS = {
     level: 'normal', progress: 'manual', range: 'both',
-    rate: 0.9, interval: 3, shimoRepeat: 1, kamiTwice: false,
+    rate: 0.5, interval: 3, shimoRepeat: 1, kamiTwice: false,
     joshika: false, karafuda: false, readAuthor: false,
     showAlways: false, showAuthor: false,
     mode: 'official', color: 'ao', freeCount: 17, freeOrder: 'random'
@@ -53,7 +56,7 @@
         if (raw && typeof raw[k] === typeof DEFAULTS[k]) s[k] = raw[k];
       }
     } catch (e) { /* 保存データが壊れていても既定値で続ける */ }
-    s.rate = Math.min(1.5, Math.max(0.5, s.rate));
+    s.rate = Math.min(RATE_MAX, Math.max(RATE_MIN, s.rate));
     s.interval = Math.min(15, Math.max(1, s.interval));
     s.shimoRepeat = Math.min(3, Math.max(1, Math.round(s.shimoRepeat)));
     s.freeCount = Math.min(100, Math.max(1, Math.round(s.freeCount)));
@@ -420,7 +423,8 @@
     var auto = settings.progress === 'auto';
     var ready = S.state === 'ready';
     btnNext.hidden = auto && !ready;
-    btnNext.textContent = ready ? 'スタート' : (isLast() ? 'おわり' : '次へ');
+    btnNext.textContent = ready ? '▶ スタート' : (isLast() ? 'おわり' : '次へ');
+    btnNext.classList.toggle('pulse', ready);
     autoBar.hidden = !(auto && !ready);
     if (auto && !ready) {
       if (S.state === 'speaking') { $('#auto-bar-fill').style.width = '0'; $('#auto-bar-text').textContent = '読み上げ中…'; }
@@ -440,8 +444,12 @@
     var show = S.revealed || settings.showAlways;
     area.setAttribute('aria-pressed', String(S.revealed));
     area.textContent = '';
+    area.classList.toggle('is-ready', S.state === 'ready');
     if (S.state === 'ready') {
-      area.appendChild(el('span', 'hint', '覚えたら「スタート」を押してね'));
+      area.appendChild(el('span', 'ready-title', 'じゅんびはいい？'));
+      area.appendChild(el('span', 'ready-text', '札をならべて、覚える時間をとってください。'));
+      area.appendChild(el('span', 'ready-text strong', '覚えおわったら、下の「スタート」ボタンを押すと、読み上げが始まります。'));
+      area.appendChild(el('span', 'ready-arrow', '▼'));
       return;
     }
     if (!show) {
@@ -540,14 +548,14 @@
     if (!rec) return;
     micOn = true;
     btnMic.setAttribute('aria-pressed', 'true');
-    btnMic.textContent = '聞いています…';
+    btnMic.textContent = '🎤 音声操作：オン（聞いています・押すとオフ）';
     notice('');
     try { rec.start(); } catch (e) { /* すでに開始済み */ }
   }
   function micOff() {
     micOn = false;
     btnMic.setAttribute('aria-pressed', 'false');
-    btnMic.textContent = 'マイク';
+    btnMic.textContent = '🎤 音声操作：オフ（押すとオン）';
     try { if (rec) rec.stop(); } catch (e) { /* 無視 */ }
   }
   function stopMic() { if (micOn) micOff(); }
