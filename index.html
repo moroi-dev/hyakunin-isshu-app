@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f0e1">
   <title>五色百人一首 読み手</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=7">
+  <link rel="stylesheet" href="./style.css?v=8">
 </head>
 <body>
   <!-- トップ画面 -->
@@ -43,7 +43,7 @@
 
     <button type="button" id="btn-start" class="btn big primary">はじめる</button>
     <p id="home-note" class="note"></p>
-    <p class="note version">画面のバージョン：7</p>
+    <p class="note version">画面のバージョン：8</p>
   </main>
 
   <!-- 読み上げ画面 -->
@@ -73,6 +73,7 @@
         <button type="button" id="btn-mic" class="btn mic" hidden aria-pressed="false">🎤 音声操作：オフ（押すとオン）</button>
       </div>
       <p id="voice-help" class="note" hidden>音声操作をオンにすると、「止めて」「次」「もう一度」「スタート」と話しかけて操作できます。</p>
+      <p id="voice-heard" class="note voice-heard" role="status" hidden></p>
     </div>
   </main>
 
@@ -164,7 +165,7 @@
     </form>
   </dialog>
 
-  <script src="./data.js?v=7"></script>
-  <script src="./app.js?v=7"></script>
+  <script src="./data.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>

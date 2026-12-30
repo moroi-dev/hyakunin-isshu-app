@@ -283,3 +283,5 @@ legend { font-weight: 700; padding: 0 6px; font-size: 19px; }
 @media (prefers-reduced-motion: reduce) {
   .btn.mic[aria-pressed="true"], .btn.primary.pulse, .poem-area .ready-arrow { animation: none; }
 }
+
+.voice-heard { font-weight: 700; min-height: 1.5em; word-break: break-all; }
