@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f0e1">
   <title>五色百人一首 読み手</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
   <!-- トップ画面 -->
@@ -30,7 +30,7 @@
       <div id="free-options" class="free-options" hidden>
         <label>枚数
           <input type="number" id="free-count" min="1" max="100" step="1" inputmode="numeric">
-          <span>首</span>
+          <span>首</span> <small id="free-count-max"></small>
         </label>
         <label>順序
           <select id="free-order">
@@ -43,7 +43,7 @@
 
     <button type="button" id="btn-start" class="btn big primary">はじめる</button>
     <p id="home-note" class="note"></p>
-    <p class="note version">画面のバージョン：3</p>
+    <p class="note version">画面のバージョン：5</p>
   </main>
 
   <!-- 読み上げ画面 -->
@@ -154,7 +154,7 @@
     </form>
   </dialog>
 
-  <script src="./data.js?v=3"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./data.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

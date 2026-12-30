@@ -29,17 +29,17 @@
 
   // ---------- 設定（localStorage） ----------
   // v2: 既定の読み上げ速度を 0.5 に変えたため、v1 の保存値（速度 0.9 など）は引き継がない
-  var STORE_KEY = 'hyakunin-isshu-reader-v2';
+  var STORE_KEY = 'hyakunin-isshu-reader-v3';
   var RATE_MIN = 0.2;
   var RATE_MAX = 1.5;
   var PRESETS = {
-    beginner: { shimoRepeat: 2, rate: 0.4, interval: 6 },
-    normal: { shimoRepeat: 1, rate: 0.5, interval: 3 },
-    fast: { shimoRepeat: 1, rate: 0.8, interval: 2 }
+    beginner: { shimoRepeat: 2, rate: 0.45, interval: 6 },
+    normal: { shimoRepeat: 1, rate: 0.6, interval: 3 },
+    fast: { shimoRepeat: 1, rate: 0.85, interval: 2 }
   };
   var DEFAULTS = {
     level: 'normal', progress: 'manual', range: 'both',
-    rate: 0.5, interval: 3, shimoRepeat: 1, kamiTwice: false,
+    rate: 0.6, interval: 3, shimoRepeat: 1, kamiTwice: false,
     joshika: false, karafuda: false, readAuthor: false,
     showAlways: false, showAuthor: false,
     mode: 'official', color: 'ao', freeCount: 17, freeOrder: 'random'
@@ -110,10 +110,11 @@
     var radios = document.getElementsByName('mode');
     for (var i = 0; i < radios.length; i++) radios[i].checked = (radios[i].value === settings.mode);
     $('#free-options').hidden = settings.mode !== 'free';
-    $('#free-count').value = settings.freeCount;
-    $('#free-order').value = settings.freeOrder;
     var pool = poolFor(settings.color).length;
     $('#free-count').max = pool;
+    $('#free-count').value = Math.min(settings.freeCount, pool);
+    $('#free-count-max').textContent = '（最大' + pool + '首）';
+    $('#free-order').value = settings.freeOrder;
     $('#home-note').textContent = settings.mode === 'official'
       ? colorName(settings.color) + ' から ' + Math.min(17, pool) + '首をランダムに読みます。'
       : colorName(settings.color) + ' から ' + Math.min(settings.freeCount, pool) + '首を'
@@ -130,7 +131,7 @@
     $('#free-count').addEventListener('change', function () {
       var v = parseInt(this.value, 10);
       if (isNaN(v)) v = DEFAULTS.freeCount;
-      settings.freeCount = Math.min(100, Math.max(1, v));
+      settings.freeCount = Math.min(poolFor(settings.color).length, Math.max(1, v));
       saveSettings(); renderHome();
     });
     $('#free-order').addEventListener('change', function () {
