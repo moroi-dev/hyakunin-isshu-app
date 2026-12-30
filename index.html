@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f0e1">
+  <title>五色百人一首 読み手</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- トップ画面 -->
+  <main id="screen-home" class="screen">
+    <header class="home-head">
+      <h1>五色百人一首<span>読み手</span></h1>
+      <button type="button" id="btn-settings" class="btn sub">設定</button>
+    </header>
+
+    <section aria-labelledby="h-color">
+      <h2 id="h-color">色をえらぶ</h2>
+      <div id="color-buttons" class="color-grid" role="radiogroup" aria-label="色"></div>
+    </section>
+
+    <section aria-labelledby="h-mode">
+      <h2 id="h-mode">あそびかた</h2>
+      <div class="mode-row" role="radiogroup" aria-label="モード">
+        <label class="choice"><input type="radio" name="mode" value="official"><span>公式ルール<small>20首から17首</small></span></label>
+        <label class="choice"><input type="radio" name="mode" value="free"><span>自由<small>枚数・順序を設定</small></span></label>
+      </div>
+      <div id="free-options" class="free-options" hidden>
+        <label>枚数
+          <input type="number" id="free-count" min="1" max="100" step="1" inputmode="numeric">
+          <span>首</span>
+        </label>
+        <label>順序
+          <select id="free-order">
+            <option value="random">ランダム</option>
+            <option value="ordered">札番号順</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <button type="button" id="btn-start" class="btn big primary">はじめる</button>
+    <p id="home-note" class="note"></p>
+  </main>
+
+  <!-- 読み上げ画面 -->
+  <main id="screen-play" class="screen" hidden>
+    <header class="play-head">
+      <button type="button" id="btn-back" class="btn sub">もどる</button>
+      <span id="play-color" class="chip"></span>
+      <span id="play-progress" class="progress" aria-live="polite"></span>
+    </header>
+
+    <button type="button" id="poem-area" class="poem-area" aria-pressed="false"></button>
+
+    <p id="play-notice" class="note" role="status"></p>
+
+    <div class="controls">
+      <div class="next-wrap">
+        <button type="button" id="btn-next" class="btn big primary">スタート</button>
+        <div id="auto-bar" class="auto-bar" hidden aria-label="次の札までの残り時間">
+          <div id="auto-bar-fill"></div>
+          <span id="auto-bar-text"></span>
+        </div>
+      </div>
+      <div class="sub-controls">
+        <button type="button" id="btn-pause" class="btn">止める</button>
+        <button type="button" id="btn-again" class="btn">もう一度</button>
+        <button type="button" id="btn-restart" class="btn">最初から</button>
+        <button type="button" id="btn-mic" class="btn mic" hidden aria-pressed="false">マイク</button>
+      </div>
+      <p id="voice-help" class="note" hidden>音声：「止めて」「次」「もう一度」「スタート」</p>
+    </div>
+  </main>
+
+  <!-- 終了画面 -->
+  <main id="screen-end" class="screen" hidden>
+    <h2 class="end-title">おわり</h2>
+    <p id="end-count" class="end-count"></p>
+    <div class="end-buttons">
+      <button type="button" id="btn-replay" class="btn big primary">もう一度（同じ色）</button>
+      <button type="button" id="btn-rechoose" class="btn big">色をえらびなおす</button>
+    </div>
+  </main>
+
+  <!-- 設定ダイアログ -->
+  <dialog id="dlg-settings" aria-labelledby="dlg-title">
+    <form method="dialog" id="settings-form">
+      <h2 id="dlg-title">設定</h2>
+
+      <fieldset>
+        <legend>読み上げ設定</legend>
+        <label class="row">読み上げレベル
+          <select data-key="level">
+            <option value="beginner">初心者（下の句2回・ゆっくり）</option>
+            <option value="normal">ふつう（下の句1回）</option>
+            <option value="fast">速い</option>
+            <option value="custom">カスタム</option>
+          </select>
+        </label>
+        <label class="row">進行方法
+          <select data-key="progress">
+            <option value="manual">手動（次へで進む）</option>
+            <option value="auto">自動（間隔で進む）</option>
+          </select>
+        </label>
+        <label class="row">読む範囲
+          <select data-key="range">
+            <option value="both">上の句＋下の句</option>
+            <option value="kami">上の句のみ（自由モードのみ）</option>
+          </select>
+        </label>
+        <label class="row">読み上げ速度
+          <input type="range" data-key="rate" min="0.5" max="1.5" step="0.05">
+          <output data-out="rate"></output>
+        </label>
+        <label class="row">次の句までの間隔（自動進行のみ）
+          <input type="range" data-key="interval" min="1" max="15" step="1">
+          <output data-out="interval"></output>
+        </label>
+        <label class="row">下の句を読む回数
+          <select data-key="shimoRepeat">
+            <option value="1">1回</option>
+            <option value="2">2回</option>
+            <option value="3">3回</option>
+          </select>
+        </label>
+        <label class="row check"><input type="checkbox" data-key="kamiTwice"> 上の句も2回読む</label>
+        <label class="row check"><input type="checkbox" data-key="joshika"> 序歌（難波津）を最初に読む</label>
+        <label class="row check"><input type="checkbox" data-key="karafuda"> 空札（場にない札）を最後に混ぜる</label>
+        <label class="row check"><input type="checkbox" data-key="readAuthor"> 作者名を読む</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>表示設定</legend>
+        <label class="row check"><input type="checkbox" data-key="showAlways"> 歌を常に表示する</label>
+        <label class="row check"><input type="checkbox" data-key="showAuthor"> 作者名を表示する</label>
+      </fieldset>
+
+      <button type="submit" class="btn big primary">とじる</button>
+    </form>
+  </dialog>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
