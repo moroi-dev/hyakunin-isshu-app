@@ -60,7 +60,17 @@
     s.interval = Math.min(15, Math.max(1, s.interval));
     s.shimoRepeat = Math.min(3, Math.max(1, Math.round(s.shimoRepeat)));
     s.freeCount = Math.min(100, Math.max(1, Math.round(s.freeCount)));
+    s.level = levelFromValues(s);
     return s;
+  }
+  // 速度・間隔・下の句の回数が、どのレベルの設定値と同じかで「読み上げレベル」を決める。
+  // どれとも同じでなければ「カスタム」。
+  function levelFromValues(s) {
+    for (var name in PRESETS) {
+      var p = PRESETS[name];
+      if (Math.abs(s.rate - p.rate) < 0.001 && s.interval === p.interval && s.shimoRepeat === p.shimoRepeat) return name;
+    }
+    return 'custom';
   }
   function saveSettings() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) { /* 保存できなくても動かす */ }
@@ -187,8 +197,23 @@
    *   card: 札データ（序歌も同じ形） / part: 'author' | 'kami' | 'shimo' / rate: 速度
    * 戻り値: 読み終わったら解決される Promise。中断は cancelSpeech() で行う。
    */
-  function speakPhrase(card, part, rate) {
-    var text = part === 'author' ? card.author : (part === 'kami' ? card.kamiYomi : card.shimoYomi);
+  var speechGen = 0; // cancelSpeech() のたびに増やし、読み上げの途中で中断されたかを判定する
+  // 句（五・七・五／七・七）の間にあける時間。ゆっくり読むときほど長くする。
+  function phraseGap(rate) { return Math.min(1400, Math.max(300, Math.round(380 / rate))); }
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  async function speakPhrase(card, part, rate) {
+    var segs = part === 'author' ? [card.author] : (part === 'kami' ? card.kamiYomiParts : card.shimoYomiParts);
+    var gen = speechGen;
+    for (var i = 0; i < segs.length; i++) {
+      if (gen !== speechGen) return;
+      await speakText(segs[i], rate);
+      if (gen !== speechGen) return;
+      if (i < segs.length - 1) await sleep(phraseGap(rate));
+    }
+  }
+
+  function speakText(text, rate) {
     return new Promise(function (resolve) {
       if (!text) { resolve(); return; }
       if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
@@ -215,6 +240,7 @@
     });
   }
   function cancelSpeech() {
+    speechGen++;
     if (synth) { try { synth.cancel(); } catch (e) { /* 無視 */ } }
   }
 
@@ -464,10 +490,17 @@
       area.appendChild(el('span', 'meta', meta));
     }
     if (settings.showAuthor && card.author) area.appendChild(el('span', 'author', card.author));
-    area.appendChild(el('span', 'line', card.kami));
-    area.appendChild(el('span', 'yomi', card.kamiYomi));
-    area.appendChild(el('span', 'line', card.shimo));
-    area.appendChild(el('span', 'yomi', card.shimoYomi));
+    area.appendChild(phraseLine('line', card.kamiParts));
+    area.appendChild(phraseLine('yomi', card.kamiYomiParts));
+    area.appendChild(phraseLine('line', card.shimoParts));
+    area.appendChild(phraseLine('yomi', card.shimoYomiParts));
+  }
+
+  // 句ごとにすき間をあけて表示する（画面が狭いときは句の切れ目で折り返す）
+  function phraseLine(cls, list) {
+    var line = el('span', cls);
+    list.forEach(function (p) { line.appendChild(el('span', 'seg', p)); });
+    return line;
   }
 
   function bindPlay() {
@@ -572,11 +605,13 @@
     $('[data-out="rate"]').textContent = '×' + settings.rate.toFixed(2);
     $('[data-out="interval"]').textContent = settings.interval + '秒';
     form.querySelector('[data-key="interval"]').disabled = settings.progress !== 'auto';
+    $('#reset-note').textContent = '';
   }
 
   function bindSettings() {
     form.addEventListener('input', onSettingChange);
     form.addEventListener('change', onSettingChange);
+    $('#btn-reset').addEventListener('click', resetSettings);
     $('#dlg-settings').addEventListener('close', function () {
       saveSettings();
       renderHome();
@@ -596,10 +631,22 @@
     if (key === 'level' && PRESETS[v]) {
       for (var k in PRESETS[v]) settings[k] = PRESETS[v][k];
     } else if (key === 'rate' || key === 'interval' || key === 'shimoRepeat') {
-      settings.level = 'custom';
+      settings.level = levelFromValues(settings);
     }
     saveSettings();
     refreshSettingsForm();
+  }
+
+  // 設定ダイアログにある項目だけを、初期値にもどす（色・モード・自由モードの枚数と順序は変えない）
+  function resetSettings() {
+    var els = form.querySelectorAll('[data-key]');
+    Array.prototype.forEach.call(els, function (e) {
+      settings[e.dataset.key] = DEFAULTS[e.dataset.key];
+    });
+    settings.level = levelFromValues(settings);
+    saveSettings();
+    refreshSettingsForm();
+    $('#reset-note').textContent = '初期設定にもどしました。';
   }
 
   // ---------- 初期化 ----------
