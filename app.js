@@ -530,20 +530,33 @@
   var btnMic = $('#btn-mic');
 
   var lastCmd = '', lastCmdAt = 0;
-  function interpret(text) {
+  var firedCmd = {}; // 認識結果の番号ごとに、動かしたコマンドを覚える
+  var CMD_LABEL = { stop: '止める', next: '次へ', again: 'もう一度', start: 'スタート／つづける' };
+  // 言い方のゆれに備えて、同じ意味の言葉を多めに用意する（どれも100首の歌には含まれない）
+  function detect(text) {
     var s = String(text).replace(/[\s、。，．,.!！?？]/g, '');
-    var cmd = null;
-    if (/止めて|とめて|止めろ|止まれ|とまれ|ストップ|止めてください/.test(s)) cmd = 'stop';
-    else if (/もう一度|もういちど|もう1度|もう一回|もういっかい|もう一遍/.test(s)) cmd = 'again';
-    else if (/スタート|すたーと|始め|はじめ|再開|さいかい/.test(s)) cmd = 'start';
-    else if (/次|つぎ|ツギ|ネクスト/.test(s)) cmd = 'next';
-    if (!cmd) return false;
+    if (/止めて|止めろ|止まれ|止まって|とめて|とまれ|とまって|ストップ|すとっぷ|待って|まって|やめて|やめろ|一時停止|いちじていし/.test(s)) return 'stop';
+    if (/もう一度|もういちど|もう1度|もう一回|もう1回|もういっかい|もう一遍|もっかい|リピート|りぴーと|繰り返|くりかえ/.test(s)) return 'again';
+    if (/スタート|すたーと|すたあと|始め|はじめ|再開|さいかい|続けて|つづけて/.test(s)) return 'start';
+    if (/次|つぎ|ツギ|ネクスト|進め|すすめ|ススメ|進んで/.test(s)) return 'next';
+    return null;
+  }
+  // コマンドなら動かして、そのコマンド名を返す（コマンドでなければ null）
+  function interpret(text) {
+    var cmd = detect(text);
+    if (!cmd) return null;
     var now = Date.now();
-    // 同じ発話の途中経過と確定結果で、2回動かさない
-    if (cmd === lastCmd && now - lastCmdAt < 1500) return true;
+    // 同じ発話の途中経過と確定結果で2回動かさない。続けて何度も動かないよう、少し間をあける
+    if (cmd === 'stop' ? (cmd === lastCmd && now - lastCmdAt < 1500) : now - lastCmdAt < 2000) return cmd;
     lastCmd = cmd; lastCmdAt = now;
     handleVoice(cmd);
-    return true;
+    return cmd;
+  }
+
+  var heardEl = $('#voice-heard');
+  function setHeard(msg) {
+    heardEl.textContent = msg || '';
+    heardEl.hidden = !msg;
   }
 
   function handleVoice(cmd) {
@@ -564,16 +577,26 @@
     rec.continuous = true;
     rec.interimResults = true; // 確定を待たず、途中経過でもコマンドに反応する
     rec.maxAlternatives = 3;
+    rec.onstart = function () { firedCmd = {}; if (micOn) setHeard('🎤 聞いています。「次」「止めて」などと話しかけてください。'); };
+    rec.onspeechstart = function () { if (micOn) setHeard('🎤 声を聞き取っています…'); };
     rec.onresult = function (ev) {
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         var r = ev.results[i];
-        for (var j = 0; j < r.length; j++) { // 候補のどれかがコマンドなら動かす
-          if (interpret(r[j].transcript)) break;
+        var found = firedCmd[i] || null; // この結果の枠で、すでに動かしたコマンド
+        for (var j = 0; j < r.length && !found; j++) { // 候補のどれかがコマンドなら動かす
+          found = interpret(r[j].transcript);
+          if (found) firedCmd[i] = found;
         }
+        setHeard('聞こえた言葉：「' + r[0].transcript + '」' + (found
+          ? ' → ' + CMD_LABEL[found]
+          : (r.isFinal ? '（コマンドではありません）' : '…')));
       }
     };
     rec.onend = function () {
-      if (micOn) setTimeout(function () { if (micOn) { try { rec.start(); } catch (e) { /* 起動中 */ } } }, 100);
+      firedCmd = {};
+      if (!micOn) return;
+      setHeard('🎤 聞き取りをつなぎ直しています…');
+      setTimeout(function () { if (micOn) { try { rec.start(); } catch (e) { /* 起動中 */ } } }, 100);
     };
     rec.onerror = function (ev) {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
@@ -582,6 +605,10 @@
       } else if (ev.error === 'audio-capture') {
         micOff();
         notice('マイクが見つかりません。ボタンで操作してください。');
+      } else if (ev.error === 'network') {
+        setHeard('音声認識のサーバーに接続できません。通信を確認してください。');
+      } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        setHeard('音声認識でエラーが出ました（' + ev.error + '）。');
       }
     };
     btnMic.hidden = false;
@@ -594,12 +621,14 @@
     btnMic.setAttribute('aria-pressed', 'true');
     btnMic.textContent = '🎤 音声操作：オン（聞いています・押すとオフ）';
     notice('');
+    setHeard('🎤 聞き取りを始めています…');
     try { rec.start(); } catch (e) { /* すでに開始済み */ }
   }
   function micOff() {
     micOn = false;
     btnMic.setAttribute('aria-pressed', 'false');
     btnMic.textContent = '🎤 音声操作：オフ（押すとオン）';
+    setHeard('');
     try { if (rec) rec.stop(); } catch (e) { /* 無視 */ }
   }
   function stopMic() { if (micOn) micOff(); }
