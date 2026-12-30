@@ -203,13 +203,16 @@
   function phraseGap(rate) { return Math.min(1400, Math.max(300, Math.round(380 / rate))); }
   function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
-  async function speakPhrase(card, part, rate) {
+  // startSeg: 途中の句から読み始めるときの句の番号 / onSeg(i): i番目の句を読む直前と、読み終えた直後に呼ばれる
+  async function speakPhrase(card, part, rate, startSeg, onSeg) {
     var segs = part === 'author' ? [card.author] : (part === 'kami' ? card.kamiYomiParts : card.shimoYomiParts);
     var gen = speechGen;
-    for (var i = 0; i < segs.length; i++) {
+    for (var i = startSeg || 0; i < segs.length; i++) {
       if (gen !== speechGen) return;
+      if (onSeg) onSeg(i);
       await speakText(segs[i], rate);
       if (gen !== speechGen) return;
+      if (onSeg) onSeg(i + 1);
       if (i < segs.length - 1) await sleep(phraseGap(rate));
     }
   }
@@ -281,8 +284,9 @@
   function wait(ms, t) {
     return new Promise(function (resolve) { setTimeout(resolve, ms); }).then(function () { step(t); });
   }
-  function say(card, part, t) {
-    return speakPhrase(card, part, settings.rate).then(function () { step(t); });
+  function say(card, part, t, startSeg) {
+    return speakPhrase(card, part, settings.rate, startSeg || 0, function (i) { if (S) S.segNo = i; })
+      .then(function () { step(t); });
   }
 
   function startSession() {
@@ -305,34 +309,54 @@
     renderHome();
   }
 
-  async function readCurrent() {
+  // resume が true のときは、止めたところ（何番目の動作の、何番目の句か）から続きを読む
+  async function readCurrent(resume) {
     var t = newToken();
     S.state = 'speaking';
     S.readDone = false;
     lockOn();
     render();
+    var skip = resume ? (S.stepNo || 0) : 0;
+    var startSeg = resume ? (S.segNo || 0) : 0;
+    var n = 0;
+    function doSay(card, part) {
+      var my = n++;
+      if (my < skip) return Promise.resolve();
+      S.stepNo = my;
+      var seg = my === skip ? startSeg : 0;
+      S.segNo = seg;
+      return say(card, part, t, seg);
+    }
+    function doWait(ms) {
+      var my = n++;
+      if (my < skip) return Promise.resolve();
+      S.stepNo = my;
+      S.segNo = 0;
+      return wait(ms, t);
+    }
     try {
       if (S.pendingJoshika) {
         S.showJoshika = true;
         render();
-        await say(DATA.joshika, 'kami', t);
-        await wait(900, t);
-        await say(DATA.joshika, 'shimo', t);
-        await wait(settings.progress === 'auto' ? settings.interval * 1000 : 2500, t);
+        await doSay(DATA.joshika, 'kami');
+        await doWait(900);
+        await doSay(DATA.joshika, 'shimo');
+        await doWait(settings.progress === 'auto' ? settings.interval * 1000 : 2500);
         S.pendingJoshika = false;
         S.showJoshika = false;
         render();
+        n = 0; skip = 0; startSeg = 0; // 序歌が終わったら、札のほうを最初から数える
       }
       var card = S.seq[S.idx].card;
       var both = (S.mode === 'free' ? settings.range : 'both') === 'both';
-      if (settings.readAuthor) { await say(card, 'author', t); await wait(500, t); }
-      await say(card, 'kami', t);
-      if (settings.kamiTwice) { await wait(900, t); await say(card, 'kami', t); }
+      if (settings.readAuthor) { await doSay(card, 'author'); await doWait(500); }
+      await doSay(card, 'kami');
+      if (settings.kamiTwice) { await doWait(900); await doSay(card, 'kami'); }
       if (both) {
-        await wait(700, t);
+        await doWait(700);
         for (var i = 0; i < settings.shimoRepeat; i++) {
-          await say(card, 'shimo', t);
-          if (i < settings.shimoRepeat - 1) await wait(1000, t);
+          await doSay(card, 'shimo');
+          if (i < settings.shimoRepeat - 1) await doWait(1000);
         }
       }
     } catch (e) {
@@ -398,7 +422,7 @@
   }
   function doResume() {
     if (!S || S.state !== 'paused') return;
-    if (S.readDone) { enterWaiting(); lockOn(); } else readCurrent();
+    if (S.readDone) { enterWaiting(); lockOn(); } else readCurrent(true);
   }
   function onNext() {
     if (!S) return;
@@ -546,7 +570,7 @@
     if (!cmd) return null;
     var now = Date.now();
     // 同じ発話の途中経過と確定結果で2回動かさない。続けて何度も動かないよう、少し間をあける
-    if (cmd === 'stop' ? (cmd === lastCmd && now - lastCmdAt < 1500) : now - lastCmdAt < 2000) return cmd;
+    if (cmd === lastCmd && now - lastCmdAt < 2000) return cmd;
     lastCmd = cmd; lastCmdAt = now;
     handleVoice(cmd);
     return cmd;
@@ -556,7 +580,7 @@
     if (!S) return;
     // 歌に含まれない語だけをコマンドにしているので、読み上げ中の声を拾っても誤作動しない
     if (cmd === 'stop') doPause();
-    else if (cmd === 'next') { if (S.state === 'waiting' || S.state === 'speaking') onNext(); }
+    else if (cmd === 'next') { if (S.state === 'waiting' || S.state === 'speaking' || S.state === 'paused') onNext(); }
     else if (cmd === 'again') onAgain();
     else if (cmd === 'start') { if (S.state === 'ready') onNext(); else if (S.state === 'paused') doResume(); }
   }
