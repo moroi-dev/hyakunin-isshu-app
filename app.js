@@ -529,6 +529,7 @@
   var micOn = false;
   var btnMic = $('#btn-mic');
 
+  var lastCmd = '', lastCmdAt = 0;
   function interpret(text) {
     var s = String(text).replace(/[\s、。，．,.!！?？]/g, '');
     var cmd = null;
@@ -536,15 +537,20 @@
     else if (/もう一度|もういちど|もう1度|もう一回|もういっかい|もう一遍/.test(s)) cmd = 'again';
     else if (/スタート|すたーと|始め|はじめ|再開|さいかい/.test(s)) cmd = 'start';
     else if (/次|つぎ|ツギ|ネクスト/.test(s)) cmd = 'next';
-    if (cmd) handleVoice(cmd);
+    if (!cmd) return false;
+    var now = Date.now();
+    // 同じ発話の途中経過と確定結果で、2回動かさない
+    if (cmd === lastCmd && now - lastCmdAt < 1500) return true;
+    lastCmd = cmd; lastCmdAt = now;
+    handleVoice(cmd);
+    return true;
   }
 
   function handleVoice(cmd) {
     if (!S) return;
-    // 読み上げ中は、自分の声を拾わないよう「止めて」だけ受け付ける
-    if (S.state === 'speaking') { if (cmd === 'stop') doPause(); return; }
+    // 歌に含まれない語だけをコマンドにしているので、読み上げ中の声を拾っても誤作動しない
     if (cmd === 'stop') doPause();
-    else if (cmd === 'next') { if (S.state === 'waiting') onNext(); }
+    else if (cmd === 'next') { if (S.state === 'waiting' || S.state === 'speaking') onNext(); }
     else if (cmd === 'again') onAgain();
     else if (cmd === 'start') { if (S.state === 'ready') onNext(); else if (S.state === 'paused') doResume(); }
   }
@@ -556,14 +562,18 @@
     } catch (e) { rec = null; return; }
     rec.lang = 'ja-JP';
     rec.continuous = true;
-    rec.interimResults = false;
+    rec.interimResults = true; // 確定を待たず、途中経過でもコマンドに反応する
+    rec.maxAlternatives = 3;
     rec.onresult = function (ev) {
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        if (ev.results[i].isFinal) interpret(ev.results[i][0].transcript);
+        var r = ev.results[i];
+        for (var j = 0; j < r.length; j++) { // 候補のどれかがコマンドなら動かす
+          if (interpret(r[j].transcript)) break;
+        }
       }
     };
     rec.onend = function () {
-      if (micOn) setTimeout(function () { if (micOn) { try { rec.start(); } catch (e) { /* 起動中 */ } } }, 300);
+      if (micOn) setTimeout(function () { if (micOn) { try { rec.start(); } catch (e) { /* 起動中 */ } } }, 100);
     };
     rec.onerror = function (ev) {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
