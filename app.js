@@ -531,7 +531,6 @@
 
   var lastCmd = '', lastCmdAt = 0;
   var firedCmd = {}; // 認識結果の番号ごとに、動かしたコマンドを覚える
-  var CMD_LABEL = { stop: '止める', next: '次へ', again: 'もう一度', start: 'スタート／つづける' };
   // 言い方のゆれに備えて、同じ意味の言葉を多めに用意する（どれも100首の歌には含まれない）
   function detect(text) {
     var s = String(text).replace(/[\s、。，．,.!！?？]/g, '');
@@ -553,12 +552,6 @@
     return cmd;
   }
 
-  var heardEl = $('#voice-heard');
-  function setHeard(msg) {
-    heardEl.textContent = msg || '';
-    heardEl.hidden = !msg;
-  }
-
   function handleVoice(cmd) {
     if (!S) return;
     // 歌に含まれない語だけをコマンドにしているので、読み上げ中の声を拾っても誤作動しない
@@ -577,8 +570,7 @@
     rec.continuous = true;
     rec.interimResults = true; // 確定を待たず、途中経過でもコマンドに反応する
     rec.maxAlternatives = 3;
-    rec.onstart = function () { firedCmd = {}; if (micOn) setHeard('🎤 聞いています。「次」「止めて」などと話しかけてください。'); };
-    rec.onspeechstart = function () { if (micOn) setHeard('🎤 声を聞き取っています…'); };
+    rec.onstart = function () { firedCmd = {}; };
     rec.onresult = function (ev) {
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         var r = ev.results[i];
@@ -587,15 +579,11 @@
           found = interpret(r[j].transcript);
           if (found) firedCmd[i] = found;
         }
-        setHeard('聞こえた言葉：「' + r[0].transcript + '」' + (found
-          ? ' → ' + CMD_LABEL[found]
-          : (r.isFinal ? '（コマンドではありません）' : '…')));
       }
     };
     rec.onend = function () {
       firedCmd = {};
       if (!micOn) return;
-      setHeard('🎤 聞き取りをつなぎ直しています…');
       setTimeout(function () { if (micOn) { try { rec.start(); } catch (e) { /* 起動中 */ } } }, 100);
     };
     rec.onerror = function (ev) {
@@ -606,9 +594,9 @@
         micOff();
         notice('マイクが見つかりません。ボタンで操作してください。');
       } else if (ev.error === 'network') {
-        setHeard('音声認識のサーバーに接続できません。通信を確認してください。');
+        notice('音声認識のサーバーに接続できません。通信を確認してください。');
       } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
-        setHeard('音声認識でエラーが出ました（' + ev.error + '）。');
+        notice('音声認識でエラーが出ました（' + ev.error + '）。ボタンで操作してください。');
       }
     };
     btnMic.hidden = false;
@@ -621,14 +609,12 @@
     btnMic.setAttribute('aria-pressed', 'true');
     btnMic.textContent = '🎤 音声操作：オン（聞いています・押すとオフ）';
     notice('');
-    setHeard('🎤 聞き取りを始めています…');
     try { rec.start(); } catch (e) { /* すでに開始済み */ }
   }
   function micOff() {
     micOn = false;
     btnMic.setAttribute('aria-pressed', 'false');
     btnMic.textContent = '🎤 音声操作：オフ（押すとオン）';
-    setHeard('');
     try { if (rec) rec.stop(); } catch (e) { /* 無視 */ }
   }
   function stopMic() { if (micOn) micOff(); }

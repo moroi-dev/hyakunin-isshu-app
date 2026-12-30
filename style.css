@@ -284,4 +284,6 @@ legend { font-weight: 700; padding: 0 6px; font-size: 19px; }
   .btn.mic[aria-pressed="true"], .btn.primary.pulse, .poem-area .ready-arrow { animation: none; }
 }
 
-.voice-heard { font-weight: 700; min-height: 1.5em; word-break: break-all; }
+.voice-help { font-size: 15px; line-height: 1.6; }
+.voice-help p { margin: 0 0 4px; font-weight: 700; }
+.voice-help ul { margin: 0; padding-left: 1.2em; }
