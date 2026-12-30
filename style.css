@@ -238,7 +238,11 @@ legend { font-weight: 700; padding: 0 6px; font-size: 19px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; font-size: 18px; }
 .row select, .row input[type="range"] { flex: 1 1 200px; min-width: 0; }
 .row output { min-width: 3.5em; font-weight: 700; }
-.row.check { gap: 12px; }
+/* スライダー：縦にスクロールするときに指が当たっても値が変わらないようにする */
+.row input[type="range"] { touch-action: pan-y; height: 32px; margin: 4px 0; }
+/* チェックボックス：文字を直後の同じ行に置き、長いときは文字だけ折り返す */
+.row.check { gap: 12px; flex-wrap: nowrap; align-items: flex-start; line-height: 1.4; }
+.row.check input[type="checkbox"] { flex: none; margin: 1px 0 0; }
 .row input[type="checkbox"] { width: 26px; height: 26px; accent-color: var(--ink); }
 
 /* 狭い画面・横向き */
